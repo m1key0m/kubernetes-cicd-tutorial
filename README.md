@@ -1,14 +1,24 @@
-# Kubernetes CICD Tutorial
+# Kubernetes CI/CD Tutorial
 
-This repo contains all the code needed to follow along with our **[YouTube Tutorial](https://youtu.be/GlhK7mz5IJo)** or **[Written Article](https://m1key0m.github.io/rayanslim/lesson.html?course=kubernetes-cicd-course&lesson=introduction)**.
+A hands-on CI/CD-to-GitOps setup: three apps, each with its own GitHub Actions pipeline that builds a Docker image, pushes it to GHCR, and updates the image tag in the GitOps repo — where ArgoCD picks it up and syncs it to the cluster. This repo follows along with the [YouTube Tutorial](https://youtu.be/GlhK7mz5IJo) and [Written Article](https://m1key0m.github.io/rayanslim/lesson.html?course=kubernetes-cicd-course&lesson=introduction).
+
+## The apps
+
+| App | Code | Image | Pipeline |
+| --- | --- | --- | --- |
+| Grade Submission API | `src/` (Node.js/Express, `GET/POST /grades`) | `ghcr.io/m1key0m/kubernetes-cicd-tutorial` | `.github/workflows/ci-cd.yml` |
+| Todo App | `todo-app/` (Python/Flask) | `ghcr.io/m1key0m/kubernetes-cicd-tutorial/todo-app` | `.github/workflows/todo-app-ci-cd.yml` |
+| Flask Product API | `flask-app/` (Python/Flask, `GET/POST /products`) | `ghcr.io/m1key0m/kubernetes-cicd-tutorial/flask-app` | `.github/workflows/flask-app-ci-cd.yml` |
+
+Each pipeline only runs when its own app's files change. On each push to `main` it builds and pushes the image tagged with the commit SHA, then bumps the image tag in [m1key0m/grade-api-gitops](https://github.com/m1key0m/grade-api-gitops). ArgoCD syncs the GitOps repo to the cluster automatically.
 
 ## Prerequisites
 
 To follow along with this tutorial, you'll need:
 
-- kubectl installed and configured ([https://youtu.be/IBkU4dghY0Y](https://youtu.be/IBkU4dghY0Y))
-- Helm installed: ([https://m1key0m.github.io/rayanslim/lesson.html?course=prometheus-grafana-monitoring-course&lesson=helm-installation](https://m1key0m.github.io/rayanslim/lesson.html?course=prometheus-grafana-monitoring-course&lesson=helm-installation))
-- A GitHub account: ([https://github.com/](https://github.com/))
+- kubectl installed and configured
+- Helm installed
+- A GitHub account
 
 ## Install ArgoCD
 
@@ -30,6 +40,7 @@ kubectl port-forward svc/argocd-server -n argocd 8080:80
 ```bash
 kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d
 ```
+
 ## ArgoCD Application
 
 ```yaml
@@ -41,7 +52,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/YOUR_USERNAME/grade-api-gitops.git
+    repoURL: https://github.com/m1key0m/grade-api-gitops.git
     targetRevision: HEAD
     path: .
   destination:
@@ -57,11 +68,11 @@ spec:
 
 To allow Kubernetes to pull images from GitHub Container Registry:
 
-```yaml
-kubectl create secret docker-registry ghcr-secret \\
-  --docker-server=ghcr.io \\
-  --docker-username=YOUR_USERNAME \\
-  --docker-password=YOUR_PAT \\
+```bash
+kubectl create secret docker-registry ghcr-secret \
+  --docker-server=ghcr.io \
+  --docker-username=m1key0m \
+  --docker-password=YOUR_PAT \
   --namespace=default
 ```
 
@@ -93,7 +104,3 @@ kubectl apply -f flask-app/k8s/argocd-application.yaml
 ```
 
 The API is exposed on NodePort `30081`, for example `curl http://localhost:30081/products`.
-
-### Become a Cloud and DevOps Engineer
-
-Visit[https://m1key0m.github.io/rayanslim](https://m1key0m.github.io/rayanslim)
